@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kalkulator Lembur</title>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef0fb;--card:#fff;--ink:#171a3d;--mute:#626689;--line:#dfe1f2;--brand:#4b45d1;--lamp:#ffc247;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#10122b;--card:#1a1d40;--ink:#f0f1ff;--mute:#a4a8d0;--line:#303461;--brand:#8b86ff;color-scheme:dark}}
+*{box-sizing:border-box;margin:0}
+body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--ink);padding:32px 16px 140px;line-height:1.5;font-variant-numeric:tabular-nums}
+main{max-width:920px;margin:auto}
+h1{font-size:clamp(2rem,6vw,3rem);font-weight:800;letter-spacing:-.03em;line-height:1.1}
+h2{font-size:1.15rem}
+p{color:var(--mute)}
+section{background:var(--card);border-radius:20px;padding:24px;margin-top:24px}
+label{font-weight:600;display:block;margin-bottom:8px}
+input,select,button{font:inherit;color:inherit;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:10px 12px;min-width:0;width:100%}
+button{cursor:pointer;font-weight:600;width:auto}
+:focus-visible{outline:3px solid var(--lamp);outline-offset:2px}
+.gaji{display:flex;gap:10px}
+.gaji input{font-size:1.5rem;font-weight:800}
+.primary{background:var(--brand);border-color:var(--brand);color:#fff;padding:10px 22px}
+#rate{margin-top:10px}
+.row{display:grid;grid-template-columns:1.4fr .8fr 1.3fr .7fr 1.2fr 44px;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.head{font-size:.85rem;font-weight:600;color:var(--mute);margin-top:12px}
+.upah{font-weight:800;text-align:right}
+.upah small{display:block;font-weight:400;color:var(--mute);font-size:.75rem}
+.del{padding:8px 0;width:44px}
+.lbl{display:none}
+#add{margin-top:16px;width:100%;border:2px dashed var(--brand);color:var(--brand);background:none}
+footer{position:fixed;left:12px;right:12px;bottom:12px;max-width:920px;margin:auto;background:#171a3d;color:#fff;border:1px solid #3a3f78;border-radius:18px;padding:16px 24px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:4px}
+footer strong{font-size:clamp(1.6rem,6vw,2.2rem);color:var(--lamp)}
+[hidden]{display:none!important}
+@media (max-width:700px){
+.head{display:none}
+.row{grid-template-columns:1fr 1fr}
+.lbl{display:block;font-size:.75rem;color:var(--mute)}
+.upah{text-align:left}
+.del{justify-self:end}
+}
+</style>
+</head>
+<body>
+<main>
+  <h1>Kalkulator Lembur</h1>
+  <p>Isi gaji pokok, lalu catat lemburmu satu per satu.</p>
+
+  <section>
+    <label for="gaji">Gaji pokok per bulan (Rp)</label>
+    <form class="gaji" id="form">
+      <input id="gaji" inputmode="numeric" placeholder="5.000.000" autocomplete="off" required>
+      <button class="primary">Lanjut</button>
+    </form>
+    <p id="rate" aria-live="polite">Upah per jam dihitung dari gaji pokok ÷ 173.</p>
+  </section>
+
+  <section id="tabel" hidden>
+    <h2>Daftar lembur</h2>
+    <p>Hari biasa: jam pertama ×1,5, berikutnya ×2. Sabtu, Minggu, dan tanggal merah: semua jam ×2.</p>
+    <div class="row head"><span>Tanggal</span><span>Hari</span><span>Jenis hari</span><span>Jam</span><span class="upah">Upah</span><span></span></div>
+    <div id="rows"></div>
+    <button id="add">+ Tambah lembur</button>
+  </section>
+</main>
+
+<footer id="total" hidden>
+  <span id="ringkas"></span>
+  <strong id="jumlah" aria-live="polite">Rp0</strong>
+</footer>
+
+<script>
+const $ = s => document.querySelector(s);
+const rp = n => 'Rp' + Math.round(n).toLocaleString('id-ID');
+const KEY = 'lembur-v1';
+let gaji = 0;
+
+function kali(jam, libur) {
+  if (libur) return jam * 2;
+  return Math.min(jam, 1) * 1.5 + Math.max(jam - 1, 0) * 2;
+}
+
+function hitung() {
+  let total = 0, jamTotal = 0;
+  const data = [];
+  document.querySelectorAll('#rows .row').forEach(r => {
+    const tgl = r.querySelector('.tgl').value;
+    const libur = r.querySelector('.jenis').value === 'libur';
+    const jam = Math.min(Math.max(parseFloat(r.querySelector('.jam').value) || 0, 0), 24);
+    const f = kali(jam, libur);
+    const upah = gaji / 173 * f;
+    r.querySelector('.hari').textContent = tgl ? new Date(tgl + 'T00:00').toLocaleDateString('id-ID', {weekday: 'long'}) : '-';
+    r.querySelector('.nilai').textContent = rp(upah);
+    r.querySelector('small').textContent = f.toLocaleString('id-ID') + ' × upah per jam';
+    total += upah;
+    jamTotal += jam;
+    data.push({tgl, libur, jam: r.querySelector('.jam').value});
+  });
+  $('#jumlah').textContent = rp(total);
+  $('#ringkas').textContent = 'Total ' + jamTotal.toLocaleString('id-ID') + ' jam dari ' + data.length + ' lembur';
+  try { localStorage.setItem(KEY, JSON.stringify({gaji, data})); } catch (e) {}
+}
+
+function tambah(d = {}) {
+  const r = document.createElement('div');
+  r.className = 'row';
+  r.innerHTML = `
+    <div><span class="lbl">Tanggal</span><input type="date" class="tgl" aria-label="Tanggal"></div>
+    <div><span class="lbl">Hari</span><b class="hari">-</b></div>
+    <div><span class="lbl">Jenis hari</span><select class="jenis" aria-label="Jenis hari">
+      <option value="biasa">Hari biasa</option><option value="libur">Weekend / merah</option></select></div>
+    <div><span class="lbl">Jam</span><input type="number" class="jam" min="0" max="24" step="0.5" placeholder="0" aria-label="Jumlah jam"></div>
+    <div class="upah"><span class="nilai"></span><small></small></div>
+    <button class="del" aria-label="Hapus lembur">✕</button>`;
+  const tgl = r.querySelector('.tgl'), jenis = r.querySelector('.jenis');
+  tgl.value = d.tgl || '';
+  jenis.value = d.libur ? 'libur' : 'biasa';
+  r.querySelector('.jam').value = d.jam || '';
+  tgl.addEventListener('change', () => {
+    const h = new Date(tgl.value + 'T00:00').getDay();
+    jenis.value = h === 0 || h === 6 ? 'libur' : 'biasa';
+    hitung();
+  });
+  r.addEventListener('input', hitung);
+  r.querySelector('.del').onclick = () => { r.remove(); hitung(); };
+  $('#rows').append(r);
+}
+
+function setGaji(n) {
+  gaji = n;
+  $('#gaji').value = n ? n.toLocaleString('id-ID') : '';
+  $('#rate').textContent = n ? 'Upah per jam: ' + rp(n / 173) : 'Upah per jam dihitung dari gaji pokok ÷ 173.';
+}
+
+function buka() {
+  $('#tabel').hidden = $('#total').hidden = false;
+  if (!$('#rows').children.length) tambah();
+}
+
+$('#gaji').addEventListener('input', e => {
+  setGaji(Number(e.target.value.replace(/\D/g, '')));
+  if (!$('#tabel').hidden) hitung();
+});
+$('#form').onsubmit = e => {
+  e.preventDefault();
+  if (!gaji) return $('#gaji').focus();
+  buka();
+  hitung();
+};
+$('#add').onclick = () => { tambah(); hitung(); };
+
+try {
+  const s = JSON.parse(localStorage.getItem(KEY));
+  if (s && s.gaji) {
+    setGaji(s.gaji);
+    s.data.forEach(tambah);
+    buka();
+    hitung();
+  }
+} catch (e) {}
+</script>
+</body>
+</html>
